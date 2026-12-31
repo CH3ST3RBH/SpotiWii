@@ -116,7 +116,7 @@ events, lock = [], threading.Condition()
 def note(name, detail=''):
     with lock:
         events.append((name, detail)); lock.notify_all()
-    print(f'{time.time() - began:5.1f}s {name} {detail}', flush=True)
+        print(f'{time.time() - began:5.1f}s {name} {detail}', flush=True)
 
 def wait(name, count=1, seconds=20):
     with lock:

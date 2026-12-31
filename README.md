@@ -16,6 +16,9 @@ Build a homebrew Spotify app for the Wii that anyone can download through the
 Ideas, bug reports and pull requests are welcome. Please open an issue before
 starting on a large change so we can agree on the approach.
 
+Every pull request runs the [tests](wii/tests/README.md), and they have to pass
+before it can be merged into `main`.
+
 Never commit Spotify passwords, access tokens or client secrets.
 
 ## License
