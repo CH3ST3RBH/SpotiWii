@@ -35,6 +35,8 @@ relative [spotify-wiiu](https://github.com/Happynico7504/spotify-wiiu).
 | +, - | Volume |
 | HOME | Exit |
 
+On Windows, [`send-to-wii`](../send-to-wii) can do step 1 over your network instead.
+
 ## What it keeps on the SD card
 
 Everything is in `apps/spwiitify`:
