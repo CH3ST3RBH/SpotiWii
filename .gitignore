@@ -1,0 +1,18 @@
+# Wii build output
+build/
+*.elf
+*.dol
+*.o
+*.d
+*.map
+
+# Local credentials
+.env
+*.token
+credentials.json
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
