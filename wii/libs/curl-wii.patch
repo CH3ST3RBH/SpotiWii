@@ -1,29 +1,36 @@
---- a/lib/cf-socket.c	2026-12-31 19:05:45.728943036 +0000
-+++ b/lib/cf-socket.c	2026-12-31 19:05:45.745648499 +0000
-@@ -655,6 +655,21 @@
- static bool verifyconnect(curl_socket_t sockfd, int *error)
- {
-   bool rc = TRUE;
+--- a/lib/cf-socket.c
++++ b/lib/cf-socket.c
+@@ -1176,6 +1176,28 @@
+      system. */
+   (void)verifyconnect(ctx->sock, NULL);
+ #endif
 +#ifdef GEKKO
-+  /* The Wii can't report SO_ERROR, so ask poll() how the connection went. */
-+  struct pollfd check;
-+  check.fd = sockfd;
-+  check.events = POLLOUT;
-+  check.revents = 0;
-+  if(poll(&check, 1, 0) > 0 && (check.revents & (POLLERR | POLLHUP))) {
-+    if(error)
-+      *error = ECONNREFUSED;
-+    return FALSE;
++  /* The Wii can't report SO_ERROR, and its poll() may call a connection
++     writable before it is open. Asking to connect again gives the real state. */
++  if(connect(ctx->sock, &ctx->addr.sa_addr, ctx->addr.addrlen)) {
++    int state = SOCKERRNO;
++    if(state == EINPROGRESS || state == EALREADY ||
++       state == EAGAIN || state == EWOULDBLOCK) {
++      usleep(10000);
++      return CURLE_OK;
++    }
++    if(state != EISCONN) {
++      ctx->error = state;
++      failf(data, "Connecting failed (%d)", state);
++      result = CURLE_COULDNT_CONNECT;
++      goto out;
++    }
 +  }
-+  if(error)
-+    *error = 0;
-+  return TRUE;
++  ctx->connected_at = Curl_now();
++  *done = TRUE;
++  cf->connected = TRUE;
++  return CURLE_OK;
 +#endif
- #ifdef SO_ERROR
-   int err = 0;
-   curl_socklen_t errSize = sizeof(err);
---- a/lib/nonblock.c	2026-12-31 19:08:57.626463552 +0000
-+++ b/lib/nonblock.c	2026-12-31 19:08:57.639284467 +0000
+   /* check socket for connect */
+   rc = SOCKET_WRITABLE(ctx->sock, 0);
+ 
+--- a/lib/nonblock.c
++++ b/lib/nonblock.c
 @@ -46,7 +46,12 @@
  int curlx_nonblock(curl_socket_t sockfd,    /* operate on this */
                     int nonblock   /* TRUE or FALSE */)

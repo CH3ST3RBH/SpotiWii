@@ -9,6 +9,10 @@ void http_init();
 // Applies the settings every connection needs. Use for any new curl handle.
 void http_secure(CURL *curl);
 
+// Runs a request. If it fails, logs where it was going, how long it took, and the
+// steps curl got through. Web addresses' private parts stay out of the log.
+CURLcode http_perform(CURL *curl);
+
 // Fetches url, or posts form to it when form isn't null. Fills body and returns
 // the HTTP status, or 0 when the server couldn't be reached.
 long http_fetch(const std::string &url, const std::string *form, Bytes &body);

@@ -1,6 +1,7 @@
 #include "http.h"
 #include <cstdio>
 #include <cstdlib>
+#include <deque>
 #include <strings.h>
 #include "ca_certs.h"
 
@@ -35,9 +36,44 @@ void http_secure(CURL *curl) {
 #ifdef SPWIITIFY_TEST
 	curl_easy_setopt(curl, CURLOPT_RESOLVE, test_hosts);
 #endif
-#ifdef CURL_DEBUG
+}
+
+// The last few things curl said about a request.
+struct Trace {
+	std::deque<std::string> lines;
+};
+
+static int keep_trace(CURL *, curl_infotype type, char *data, size_t size, void *user) {
+	if (type != CURLINFO_TEXT)
+		return 0; // never the data itself, which holds sign-in details
+	std::string line(data, size);
+	while (!line.empty() && line.back() == '\n')
+		line.pop_back();
+	if (line.empty() || line.find('?') != std::string::npos || line.find("token") != std::string::npos)
+		return 0;
+	std::deque<std::string> &lines = ((Trace *)user)->lines;
+	lines.push_back(line);
+	if (lines.size() > 15)
+		lines.pop_front();
+	return 0;
+}
+
+CURLcode http_perform(CURL *curl) {
+	Trace trace;
+	curl_easy_setopt(curl, CURLOPT_DEBUGFUNCTION, keep_trace);
+	curl_easy_setopt(curl, CURLOPT_DEBUGDATA, &trace);
 	curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
-#endif
+	uint32_t started = now_ms();
+	CURLcode code = curl_easy_perform(curl);
+	curl_easy_setopt(curl, CURLOPT_VERBOSE, 0L);
+	curl_easy_setopt(curl, CURLOPT_DEBUGDATA, nullptr);
+	if (code != CURLE_OK && code != CURLE_ABORTED_BY_CALLBACK) {
+		log_line("web: failed after %u ms: %s (%d)", (unsigned)(now_ms() - started),
+			curl_easy_strerror(code), (int)code);
+		for (const std::string &line : trace.lines)
+			log_line("web:   %s", line.c_str());
+	}
+	return code;
 }
 
 static size_t append_bytes(char *data, size_t size, size_t count, void *user) {
@@ -59,11 +95,8 @@ long http_fetch(const std::string &url, const std::string *form, Bytes &body) {
 	if (form)
 		curl_easy_setopt(curl, CURLOPT_POSTFIELDS, form->c_str());
 	long status = 0;
-	CURLcode code = curl_easy_perform(curl);
-	if (code == CURLE_OK)
+	if (http_perform(curl) == CURLE_OK)
 		curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
-	else
-		log_line("web request: %s", curl_easy_strerror(code));
 	curl_easy_cleanup(curl);
 	return status;
 }
@@ -111,12 +144,11 @@ bool RangeReader::read(size_t start, size_t len, Bytes &out, const std::atomic<b
 	curl_easy_setopt(curl_, CURLOPT_XFERINFODATA, stop);
 	for (int attempt = 0; attempt < 3; attempt++) {
 		out.clear();
-		CURLcode code = curl_easy_perform(curl_);
+		CURLcode code = http_perform(curl_);
 		if (code == CURLE_OK && !out.empty())
 			return true;
 		if (stop && stop->load())
 			return false;
-		log_line("sound download: %s", curl_easy_strerror(code));
 		sleep_ms(500);
 	}
 	return false;

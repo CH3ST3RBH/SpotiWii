@@ -2,7 +2,7 @@
 <app version="1">
 	<name>Spwiitify</name>
 	<coder>CH3ST3RBH</coder>
-	<version>0.1</version>
+	<version>0.1.3</version>
 	<short_description>Unofficial Spotify speaker</short_description>
 	<long_description>Plays Spotify through your Wii. Pick a song in the Spotify app and choose Wii as the device.
 

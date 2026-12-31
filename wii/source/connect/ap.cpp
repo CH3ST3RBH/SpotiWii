@@ -167,7 +167,7 @@ bool AP::resolve_ap(std::vector<std::pair<std::string,uint16_t>> &aps) {
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 5L);
     http_secure(curl);
-    CURLcode rc = curl_easy_perform(curl);
+    CURLcode rc = http_perform(curl);
     curl_easy_cleanup(curl);
 
     if (rc != CURLE_OK) {
@@ -224,7 +224,7 @@ bool AP::tcp_connect(const std::string &h, uint16_t p) {
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);
 
     log_line("ap: trying %s:%u via curl (raw TCP)", h.c_str(), p);
-    CURLcode rc = curl_easy_perform(curl);
+    CURLcode rc = http_perform(curl);
     if (rc != CURLE_OK) {
         log_line("ap: curl TCP to %s:%u failed: %s (%d)",
                      h.c_str(), p, curl_easy_strerror(rc), (int)rc);
@@ -251,20 +251,21 @@ void AP::close_socket() {
 // ── send_raw / recv_exact ─────────────────────────────────────────────────────
 
 // Waits up to a second at a time for the socket, so stop_ is noticed.
-static bool wait_for(int fd, short events) {
+static void wait_for(int fd, short events) {
     struct pollfd pfd = { fd, events, 0 };
-    return poll(&pfd, 1, 1000) > 0;
+    poll(&pfd, 1, 1000);
 }
 
 bool AP::send_raw(const uint8_t *buf, size_t len) {
-    int idle = 0;
+    uint32_t moved = now_ms();
     while (len > 0) {
         if (stop_.load() || fd_ < 0) return false;
         ssize_t n = ::send(fd_, buf, len, 0);
         if (n > 0) {
-            buf += n; len -= (size_t)n; idle = 0;
+            buf += n; len -= (size_t)n; moved = now_ms();
         } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
-            if (!wait_for(fd_, POLLOUT) && ++idle >= 15) return false;
+            if (now_ms() - moved > 15000) return false;
+            wait_for(fd_, POLLOUT);
         } else {
             log_line("ap: send failed errno=%d", errno);
             return false;
@@ -277,14 +278,15 @@ bool AP::recv_exact(uint8_t *buf, size_t n) {
     // Spotify pings every two minutes, so three quiet minutes means it's gone.
     // Before sign-in is done, answers come within seconds.
     const int limit = connected_.load() ? 180 : 20;
-    int idle = 0;
+    uint32_t moved = now_ms();
     while (n > 0) {
         if (stop_.load() || fd_ < 0) return false;
         ssize_t r = ::recv(fd_, buf, n, 0);
         if (r > 0) {
-            buf += r; n -= (size_t)r; idle = 0;
+            buf += r; n -= (size_t)r; moved = now_ms();
         } else if (r < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
-            if (!wait_for(fd_, POLLIN) && ++idle >= limit) {
+            wait_for(fd_, POLLIN);
+            if (now_ms() - moved > (uint32_t)limit * 1000) {
                 log_line("ap: no answer for %d seconds", limit);
                 return false;
             }

@@ -37,7 +37,7 @@ CFLAGS	+= -DSPWIITIFY_TEST -I$(dir $(OUTPUT))tests/out
 endif
 CXXFLAGS	=	$(CFLAGS) -std=gnu++20
 
-LDFLAGS	=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map
+LDFLAGS	=	-g $(MACHDEP) -Wl,--wrap=poll -Wl,-Map,$(notdir $@).map
 
 #---------------------------------------------------------------------------------
 # any extra libraries we wish to link with the project

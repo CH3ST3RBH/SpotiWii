@@ -867,7 +867,7 @@ long Spirc::put_connect_state_sync(std::vector<uint8_t> psr, uint32_t reason, bo
                 +[](char *, size_t s, size_t n, void *) -> size_t { return s * n; });
             curl_easy_setopt(hc, CURLOPT_TIMEOUT,        8L);
             http_secure(hc);
-            curl_easy_perform(hc);
+            http_perform(hc);
             long hc_code = 0; curl_easy_getinfo(hc, CURLINFO_RESPONSE_CODE, &hc_code);
             curl_slist_free_all(hh); curl_easy_cleanup(hc);
             log_line("spirc: helo → HTTP %ld", hc_code);
@@ -897,7 +897,7 @@ long Spirc::put_connect_state_sync(std::vector<uint8_t> psr, uint32_t reason, bo
         return 0;
     }
 
-    curl_easy_perform(curl);
+    http_perform(curl);
     long code = 0; curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
     curl_slist_free_all(hdrs); curl_easy_cleanup(curl);
     log_line("spirc: put_cs reason=%u playing=%d → HTTP %ld", reason, (int)playing, code);
@@ -2038,7 +2038,7 @@ static std::vector<uint8_t> http_post_proto(
     curl_easy_setopt(curl, CURLOPT_WRITEDATA,     &resp);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT,       15L);
     http_secure(curl);
-    CURLcode rc = curl_easy_perform(curl);
+    CURLcode rc = http_perform(curl);
     long code = 0; curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
     curl_slist_free_all(hdrs); curl_easy_cleanup(curl);
     if (rc != CURLE_OK || code < 200 || code >= 300) {
@@ -2168,7 +2168,7 @@ static std::string resolve_spclient_host() {
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &body);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 5L);
     http_secure(curl);
-    curl_easy_perform(curl);
+    http_perform(curl);
     curl_easy_cleanup(curl);
     // {"spclient":["host:port",...]} — extract first hostname, strip :port
     const char *key = "\"spclient\":[\"";
@@ -2212,7 +2212,7 @@ std::string Spirc::resolve_cdn_http(const std::vector<uint8_t> &file_id) {
     curl_easy_setopt(curl, CURLOPT_WRITEDATA,    &body);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT,      10L);
     http_secure(curl);
-    CURLcode rc = curl_easy_perform(curl);
+    CURLcode rc = http_perform(curl);
     long code = 0; curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
     curl_slist_free_all(hdrs); curl_easy_cleanup(curl);
 

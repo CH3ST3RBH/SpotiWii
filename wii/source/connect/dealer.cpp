@@ -146,7 +146,7 @@ bool Dealer::run(const std::string &ws_url, ConnIdCallback conn_cb,
     http_secure(curl);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT,        0L);   // no total-time limit
 
-    CURLcode rc = curl_easy_perform(curl);
+    CURLcode rc = http_perform(curl);
     if (rc != CURLE_OK) {
         log_line("dealer: connect failed: %s", curl_easy_strerror(rc));
         curl_easy_cleanup(curl);
