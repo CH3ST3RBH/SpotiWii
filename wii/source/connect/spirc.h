@@ -90,6 +90,10 @@ public:
     // Update Spirc's internal state so outbound Notify frames stay accurate.
     void notify(bool playing, int pos_ms, int vol_pct);
 
+    // The same for position and volume only. Playing or paused stays as Spotify
+    // last said, which the caller may not have heard about yet.
+    void report(int pos_ms, int vol_pct);
+
     // Local skip/seek — same effect as receiving Next/Prev/Seek from the app.
     void skip(bool next_track);
     // True if there's nothing after this song.

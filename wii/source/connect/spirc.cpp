@@ -1557,6 +1557,11 @@ void Spirc::notify(bool playing, int pos_ms, int vol_pct) {
         put_connect_state_async(4 /* PLAYER_STATE_CHANGED */, playing, pos_ms, vol_pct);
 }
 
+void Spirc::report(int pos_ms, int vol_pct) {
+    std::lock_guard<std::recursive_mutex> hold(state_mu_);
+    notify(playing_, pos_ms, vol_pct);
+}
+
 bool Spirc::at_last_track() {
     std::lock_guard<std::recursive_mutex> hold(state_mu_);
     return !shuffle_ && !repeat_ && playing_track_idx_ + 1 >= track_uris_.size();

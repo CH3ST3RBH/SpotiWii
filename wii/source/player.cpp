@@ -356,7 +356,7 @@ void Player::on_button(Button button) {
 	case LOUDER:
 	case QUIETER:
 		set_volume(volume_ + (button == LOUDER ? 5 : -5));
-		spirc_->notify(playing_, position, volume_);
+		spirc_->report(position, volume_);
 		break;
 	}
 }
@@ -390,5 +390,5 @@ void Player::tick() {
 		return;
 	last_tick_ = now_ms();
 	if (spirc_ && playing_ && have_song_)
-		spirc_->notify(true, stream_.position_ms(), volume_);
+		spirc_->report(stream_.position_ms(), volume_);
 }

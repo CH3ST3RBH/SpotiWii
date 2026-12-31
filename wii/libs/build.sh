@@ -6,7 +6,8 @@ cd "$(dirname "$0")"
 here=$PWD out=$PWD/out work=$PWD/work
 : "${DEVKITPRO:=/opt/devkitpro}"
 export PATH=$PATH:$DEVKITPRO/devkitPPC/bin
-pool=http://archive.ubuntu.com/ubuntu/pool
+# A fixed date, because Ubuntu's normal servers drop these versions when they're updated.
+pool=https://snapshot.ubuntu.com/ubuntu/20261231T000000Z/pool
 machine="-DGEKKO -mrvl -mcpu=750 -meabi -mhard-float"
 
 rm -rf "$out" "$work"

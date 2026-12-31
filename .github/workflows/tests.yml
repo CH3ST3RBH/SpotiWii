@@ -1,0 +1,89 @@
+# Runs on every pull request, and again on main after each merge.
+# wii/tests/README.md says what each test checks and how to run it yourself.
+name: Tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The job names are what main's protection asks for. If you rename one, change it
+# there too, or nothing can be merged.
+jobs:
+  code:
+    name: Code tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Text, sound buffer and sound conversion
+        run: wii/tests/run_code_tests.sh
+      - name: Paused Raspberry Pi version
+        run: |
+          python3 -m unittest discover -v -s pi-version/tests
+          gcc -Wall -Wextra -o "$RUNNER_TEMP/test" pi-version/tests/test_wii_code.c pi-version/wii/source/info.c
+          "$RUNNER_TEMP/test"
+
+  emulator:
+    name: Wii app in an emulator
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Dolphin 2609b and the graphics driver it needs, from nixos-unstable on 2026-12-31
+      NIXPKGS: github:NixOS/nixpkgs/0a961f2ba865a8881a7689536f72d7a37a9b0c9b
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Get the emulator
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ffmpeg imagemagick nix-bin python3-cryptography python3-pil xvfb
+          for name in dolphin-emu mesa; do
+            sudo nix --extra-experimental-features 'nix-command flakes' build "$NIXPKGS#$name" -o "/opt/$name"
+          done
+
+      - name: Get the Wii compiler
+        run: docker build -t wii-compiler - < wii/tests/Dockerfile
+
+      - name: Reuse the secure connection libraries
+        id: libs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: wii/libs/out
+          key: wii-libs-${{ hashFiles('wii/libs/*', 'wii/tests/Dockerfile') }}
+      - name: Build the secure connection libraries
+        if: steps.libs.outputs.cache-hit != 'true'
+        run: docker run --rm -v "$PWD/wii:/wii" -w /wii wii-compiler libs/build.sh
+
+      - name: Build the app
+        run: |
+          python3 wii/tests/fake_spotify.py setup
+          docker run --rm -v "$PWD/wii:/wii" -w /wii wii-compiler \
+            bash -c 'make -j"$(nproc)" package && make -j"$(nproc)" TEST=1'
+
+      - name: Run it against a stand-in for Spotify
+        run: |
+          sudo sysctl -q net.ipv4.ip_unprivileged_port_start=443
+          DOLPHIN=/opt/dolphin-emu MESA=/opt/mesa python3 wii/tests/run_emulator.py "$RUNNER_TEMP/results"
+
+      - name: Keep the logs, sound and pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: emulator-results
+          path: ${{ runner.temp }}/results
+          if-no-files-found: ignore
+      - name: Keep the app, ready for an SD card
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: spwiitify
+          path: wii/spwiitify.zip
