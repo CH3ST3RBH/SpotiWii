@@ -1,0 +1,26 @@
+{
+    "information": {
+        "name": "Spwiitify",
+        "author": "CH3ST3RBH",
+        "category": "media",
+        "supported_platforms": [
+            "wii"
+        ],
+        "peripherals": [
+            "Wii Remote"
+        ],
+        "flags": [
+            "ai_assisted"
+        ],
+        "notices": {
+            "ai_statement": "Spwiitify's code was written by Claude, an AI assistant, at the direction of CH3ST3RBH. It has been tested in the Dolphin emulator against a stand-in for Spotify's servers."
+        },
+        "version": "auto"
+    },
+    "source": {
+        "type": "github_release",
+        "format": "zip",
+        "repository": "CH3ST3RBH/SpotiWii",
+        "file": "spwiitify.zip"
+    }
+}

@@ -1,0 +1,11 @@
+libs/out/
+libs/work/
+source/ca_certs.h
+tests/out/
+tests/shannon/Cargo.lock
+build-test/
+test.dol
+test.elf
+spwiitify.zip
+apps/spwiitify/boot.dol
+apps/spwiitify/licenses.txt

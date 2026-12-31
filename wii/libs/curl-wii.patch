@@ -1,0 +1,40 @@
+--- a/lib/cf-socket.c	2026-12-31 19:05:45.728943036 +0000
++++ b/lib/cf-socket.c	2026-12-31 19:05:45.745648499 +0000
+@@ -655,6 +655,21 @@
+ static bool verifyconnect(curl_socket_t sockfd, int *error)
+ {
+   bool rc = TRUE;
++#ifdef GEKKO
++  /* The Wii can't report SO_ERROR, so ask poll() how the connection went. */
++  struct pollfd check;
++  check.fd = sockfd;
++  check.events = POLLOUT;
++  check.revents = 0;
++  if(poll(&check, 1, 0) > 0 && (check.revents & (POLLERR | POLLHUP))) {
++    if(error)
++      *error = ECONNREFUSED;
++    return FALSE;
++  }
++  if(error)
++    *error = 0;
++  return TRUE;
++#endif
+ #ifdef SO_ERROR
+   int err = 0;
+   curl_socklen_t errSize = sizeof(err);
+--- a/lib/nonblock.c	2026-12-31 19:08:57.626463552 +0000
++++ b/lib/nonblock.c	2026-12-31 19:08:57.639284467 +0000
+@@ -46,7 +46,12 @@
+ int curlx_nonblock(curl_socket_t sockfd,    /* operate on this */
+                    int nonblock   /* TRUE or FALSE */)
+ {
+-#if defined(HAVE_FCNTL_O_NONBLOCK)
++#if defined(GEKKO)
++
++  /* The Wii's own flag for this is 4, not the C library's O_NONBLOCK. */
++  return fcntl(sockfd, F_SETFL, nonblock ? 4 : 0);
++
++#elif defined(HAVE_FCNTL_O_NONBLOCK)
+   /* most recent unix versions */
+   int flags;
+   flags = sfcntl(sockfd, F_GETFL, 0);
