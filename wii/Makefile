@@ -17,7 +17,12 @@ include $(DEVKITPPC)/wii_rules
 #---------------------------------------------------------------------------------
 TARGET		:=	boot
 BUILD		:=	build
-SOURCES		:=	source
+ifdef TEST
+# make TEST=1 builds an app that talks to tests/fake_spotify.py instead
+TARGET		:=	test
+BUILD		:=	build-test
+endif
+SOURCES		:=	source source/connect source/cJSON
 DATA		:=	data
 INCLUDES	:=
 
@@ -25,21 +30,25 @@ INCLUDES	:=
 # options for code generation
 #---------------------------------------------------------------------------------
 
-CFLAGS	= -g -O2 -Wall $(MACHDEP) $(INCLUDE)
-CXXFLAGS	=	$(CFLAGS)
+CFLAGS	= -g -O2 -Wall $(MACHDEP) $(INCLUDE) -DCURL_STATICLIB \
+		'-DMBEDTLS_USER_CONFIG_FILE="mbedtls/user_config_wii.h"'
+ifdef TEST
+CFLAGS	+= -DSPWIITIFY_TEST -I$(dir $(OUTPUT))tests/out
+endif
+CXXFLAGS	=	$(CFLAGS) -std=gnu++20
 
 LDFLAGS	=	-g $(MACHDEP) -Wl,-Map,$(notdir $@).map
 
 #---------------------------------------------------------------------------------
 # any extra libraries we wish to link with the project
 #---------------------------------------------------------------------------------
-LIBS	:=	-lwiiuse -lbte -lfat -laesnd -logc -lm
+LIBS	:=	-lcurl -lmbedtls -lvorbisidec -logg -ljpeg -lz -lwiiuse -lbte -lfat -logc -lm
 
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing
 # include and lib
 #---------------------------------------------------------------------------------
-LIBDIRS	:=
+LIBDIRS	:=	$(CURDIR)/libs/out $(PORTLIBS)
 
 #---------------------------------------------------------------------------------
 # no real need to edit anything past this point unless you need to add additional
@@ -94,12 +103,31 @@ export LIBPATHS	:=	-L$(LIBOGC_LIB) $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
 
 export OUTPUT	:=	$(CURDIR)/$(TARGET)
 
-.PHONY: $(BUILD) clean
+.PHONY: $(BUILD) clean package
 
 #---------------------------------------------------------------------------------
-$(BUILD):
+$(BUILD): libs/out/lib/libcurl.a source/ca_certs.h
 	@[ -d $@ ] || mkdir -p $@
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+
+#---------------------------------------------------------------------------------
+# Secure connections: built once, by hand, because it downloads their source
+#---------------------------------------------------------------------------------
+libs/out/lib/libcurl.a:
+	$(error Run libs/build.sh first)
+
+source/ca_certs.h: tools/make_ca_certs.py
+	python3 tools/make_ca_certs.py $@
+
+#---------------------------------------------------------------------------------
+# Everything to copy to the SD card
+#---------------------------------------------------------------------------------
+package: $(BUILD)
+	cp boot.dol apps/spwiitify/
+	cp THIRD-PARTY.md apps/spwiitify/licenses.txt
+	cat source/connect/LICENSE >> apps/spwiitify/licenses.txt
+	rm -f spwiitify.zip
+	zip -rq spwiitify.zip apps
 
 #---------------------------------------------------------------------------------
 clean:

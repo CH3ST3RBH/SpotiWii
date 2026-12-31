@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <string.h>
 
-#define RING_SIZE (1u << 18) // about 1.4 seconds
+#define RING_SIZE (1u << 20) // about 6 seconds
 #define RING_BARRIER() __atomic_thread_fence(__ATOMIC_SEQ_CST)
 
 typedef struct {
