@@ -1,4 +1,4 @@
-# SpotiWii
+# Spwiitify
 
 An unofficial Spotify app for the Nintendo Wii.
 
@@ -22,5 +22,5 @@ Never commit Spotify passwords, access tokens or client secrets.
 
 ## Disclaimer
 
-SpotiWii is a fan project. It is not affiliated with, endorsed by or sponsored
+Spwiitify is a fan project. It is not affiliated with, endorsed by or sponsored
 by Spotify or Nintendo. Spotify and Wii are trademarks of their respective owners.
